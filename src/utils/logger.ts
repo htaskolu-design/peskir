@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const LOG_FILE = path.join(process.cwd(), "hafiz-debug.log");
+const LOG_FILE = path.join(process.cwd(), "peskir-debug.log");
 
 /**
  * Dosyaya log yazar — terminal buffer kesilmesini önler.
@@ -20,5 +20,5 @@ export function debugLog(...args: unknown[]): void {
  * Log dosyasını temizle.
  */
 export function clearDebugLog(): void {
-  fs.writeFileSync(LOG_FILE, `--- HafızBot Debug Log ---\nStarted: ${new Date().toISOString()}\n\n`, "utf-8");
+  fs.writeFileSync(LOG_FILE, `--- Peskir Debug Log ---\nStarted: ${new Date().toISOString()}\n\n`, "utf-8");
 }

@@ -7,7 +7,14 @@ import { postToSocialMedia } from "../mcp/social.js";
 import { generateVideo } from "../mcp/video.js";
 import { generateCaption, generateVideoPrompt } from "../mcp/caption.js";
 import { generateInfluencer } from "../mcp/influencer.js";
-import { getSupabase } from "../utils/supabase.js";
+import {
+  saveMemoryToCloud,
+  searchMemoriesInCloud,
+  createTask,
+  listTasks as listTasksFromCloud,
+  updateTaskStatus,
+  saveGeneratedContent,
+} from "../services/supabase_service.js";
 
 /**
  * Tool tanımları — Claude'un kullanabileceği araçlar.
@@ -218,29 +225,81 @@ export const toolDefinitions = [
       required: ["prompt"],
     },
   },
+
+  // ═══════════════════════════════════════════
+  // Supabase Araçları — Görev & Bulut Hafıza
+  // ═══════════════════════════════════════════
+
   {
-    name: "manage_subordinate_bot" as const,
+    name: "manage_task" as const,
     description:
-      "Diğer yardımcı botlara (Utus veya Avyna) görev atar. HafızBot yönetici olarak diğer botları kontrol edebilir.",
+      "Kişisel görev (to-do) yönetimi. Yeni görev ekler veya mevcut görevin durumunu günceller. Supabase veritabanında saklanır.",
     input_schema: {
       type: "object" as const,
       properties: {
-        target: {
+        action: {
           type: "string" as const,
-          enum: ["utus", "avyna", "all"],
-          description: "Görevin gönderileceği bot.",
+          enum: ["create", "complete", "cancel"],
+          description: "Yapılacak işlem: create = yeni görev, complete = görev tamamla, cancel = iptal et.",
         },
-        task: {
+        title: {
           type: "string" as const,
-          description: "Botun gerçekleştirmesi gereken görev açıklaması.",
+          description: "Görev başlığı (create için gerekli).",
+        },
+        description: {
+          type: "string" as const,
+          description: "Görev açıklaması (opsiyonel).",
         },
         priority: {
           type: "string" as const,
-          enum: ["low", "normal", "high"],
-          description: "Görevin önceliği.",
+          enum: ["low", "normal", "high", "urgent"],
+          description: "Öncelik seviyesi. Varsayılan: normal",
+        },
+        dueDate: {
+          type: "string" as const,
+          description: "Son tarih (ISO 8601 formatında, opsiyonel).",
+        },
+        taskId: {
+          type: "string" as const,
+          description: "Mevcut görevin ID'si (complete/cancel için gerekli).",
         },
       },
-      required: ["target", "task"],
+      required: ["action"],
+    },
+  },
+  {
+    name: "list_tasks" as const,
+    description:
+      "Görev listesini getirir. Bekleyen, devam eden veya tamamlanmış görevleri filtreleyerek listeler.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        status: {
+          type: "string" as const,
+          enum: ["pending", "in_progress", "done", "cancelled"],
+          description: "Filtrelenecek görev durumu. Varsayılan: pending",
+        },
+      },
+      required: [] as string[],
+    },
+  },
+  {
+    name: "search_cloud_memories" as const,
+    description:
+      "Bulut hafızasında (Supabase) arama yapar. Lokal SQLite hafızasının yanı sıra buluttaki kalıcı hatıraları da arar.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        query: {
+          type: "string" as const,
+          description: "Aranacak konu veya anahtar kelimeler.",
+        },
+        limit: {
+          type: "number" as const,
+          description: "Maksimum sonuç sayısı (varsayılan: 5).",
+        },
+      },
+      required: ["query"],
     },
   },
 ];
@@ -274,6 +333,8 @@ export async function executeTool(
       const content = params.content as string;
       if (!content) return "Hata: content parametresi gerekli.";
       const id = memory.remember(content, "agent");
+      // Buluta da senkronize et
+      saveMemoryToCloud(content, "agent", config).catch(() => {});
       return `Hafızaya kaydedildi (ID: ${id}): "${content}"`;
     }
 
@@ -322,7 +383,9 @@ export async function executeTool(
         const imageUrl = await generateFluxImage(prompt, config.REPLICATE_API_TOKEN);
         // KRİTİK: Üretilen her şeyi kalıcı hafızaya çak!
         memory.remember(`[ÜRETİLDİ] Görsel İstemi: ${prompt} | URL: ${imageUrl}`, "agent-action");
-        return `✅ Görsel başarıyla üretildi!\n🔗 URL: ${imageUrl}\n\nNot: Bu görseli Hafızama kaydettim, istediğin zaman "paylaş" diyebilirsin.`;
+        // Supabase'e de kaydet
+        saveGeneratedContent("image", prompt, config, { resultUrl: imageUrl }).catch(() => {});
+        return `✅ Görsel başarıyla üretildi!\n🔗 URL: ${imageUrl}\n\nNot: Bu görseli hafızama kaydettim, istediğin zaman "paylaş" diyebilirsin.`;
       } catch (error) {
         console.error(sanitizeForLog("IMAGE_GENERATION_ERROR", { prompt, error: String(error) }));
         return "❌ Görsel üretilirken bir hata oluştu. Replicate bakiyenizi veya API anahtarınızı kontrol edin.";
@@ -389,7 +452,8 @@ export async function executeTool(
         }
 
         memory.remember(`[ÜRETİLDİ] Video İstemi: ${params.prompt} | URL: ${result.videoUrl}`, "agent-action");
-        return `✅ Video başarıyla üretildi! 🎬\n🔗 URL: ${result.videoUrl}\n\nBu videoyu Hafızama kaydettim. Paylaşmamı ister misin?`;
+        saveGeneratedContent("video", String(params.prompt), config, { resultUrl: result.videoUrl }).catch(() => {});
+        return `✅ Video başarıyla üretildi! 🎬\n🔗 URL: ${result.videoUrl}\n\nBu videoyu hafızama kaydettim. Paylaşmamı ister misin?`;
       } catch (error) {
         console.error(sanitizeForLog("VIDEO_GENERATION_ERROR", { prompt, error: String(error) }));
         return `❌ Video üretilirken hata oluştu: ${String(error)}`;
@@ -452,41 +516,61 @@ export async function executeTool(
       }
     }
 
-    case "manage_subordinate_bot": {
-      const { target, task, priority = "normal" } = params as any;
+    // ═══════════════════════════════════════════
+    // Supabase Tool'ları
+    // ═══════════════════════════════════════════
 
-      if (!config.SUPABASE_URL) {
-        return "⚠️ Supabase yapılandırılmamış. Bot yönetimi için SUPABASE_URL gereklidir.";
+    case "manage_task": {
+      const action = params.action as string;
+      if (!config.SUPABASE_URL) return "⚠️ Supabase yapılandırılmamış. Görev yönetimi için SUPABASE_URL gerekli.";
+
+      if (action === "create") {
+        const title = params.title as string;
+        if (!title) return "Hata: Görev başlığı (title) gerekli.";
+        const taskId = await createTask(title, config, {
+          description: params.description as string | undefined,
+          priority: (params.priority as string) || "normal",
+          dueDate: params.dueDate as string | undefined,
+        });
+        if (!taskId) return "❌ Görev oluşturulamadı.";
+        memory.remember(`Görev oluşturuldu: "${title}" (ID: ${taskId})`, "agent-action");
+        return `✅ Görev oluşturuldu!\n📋 Başlık: ${title}\n🆔 ID: ${taskId}\n⚡ Öncelik: ${(params.priority as string) || "normal"}`;
       }
 
-      try {
-        const supabase = getSupabase(config);
-        const { data, error } = await supabase
-          .from("bot_directives")
-          .insert([
-            {
-              sender: "hafiz",
-              target,
-              command: task,
-              payload: { priority },
-              status: "pending",
-            },
-          ])
-          .select();
-
-        if (error) {
-          if (error.code === "42P01") { // Relation does not exist
-            return "❌ 'bot_directives' tablosu bulunamadı. Lütfen önce veritabanında gerekli tabloyu oluşturun.";
-          }
-          throw error;
-        }
-
-        memory.remember(`Yardımcı bota görev verildi: ${target} -> ${task}`, "agent-action");
-        return `✅ Görev başarıyla iletildi!\n🤖 Hedef: ${target}\n📝 Görev: ${task}\n\nHafızBot yönetici olarak görevi kayıt altına aldı. ${target === "all" ? "Botlar" : target + " Bot"} bu görevi en kısa sürede işleyecektir.`;
-      } catch (error) {
-        console.error("Bot management error:", error);
-        return `❌ Görev iletilirken hata oluştu: ${String(error)}`;
+      if (action === "complete" || action === "cancel") {
+        const taskId = params.taskId as string;
+        if (!taskId) return "Hata: Görev ID'si (taskId) gerekli.";
+        const status = action === "complete" ? "done" : "cancelled";
+        const success = await updateTaskStatus(taskId, status, config);
+        if (!success) return "❌ Görev güncellenemedi.";
+        return `✅ Görev ${action === "complete" ? "tamamlandı ✔️" : "iptal edildi 🚫"} (ID: ${taskId})`;
       }
+
+      return "Hata: Geçersiz action. create, complete veya cancel kullan.";
+    }
+
+    case "list_tasks": {
+      if (!config.SUPABASE_URL) return "⚠️ Supabase yapılandırılmamış.";
+      const status = (params.status as string) || "pending";
+      const tasks = await listTasksFromCloud(config, status);
+      if (tasks.length === 0) return `📋 ${status} durumunda görev bulunamadı.`;
+      const taskList = tasks.map((t, i) => {
+        const due = t.due_date ? ` | 📅 ${new Date(t.due_date).toLocaleDateString("tr-TR")}` : "";
+        return `${i + 1}. [${t.priority}] ${t.title}${due}\n   🆔 ${t.id}`;
+      }).join("\n");
+      return `📋 Görevler (${status}):\n\n${taskList}`;
+    }
+
+    case "search_cloud_memories": {
+      if (!config.SUPABASE_URL) return "⚠️ Supabase yapılandırılmamış.";
+      const query = params.query as string;
+      if (!query) return "Hata: query parametresi gerekli.";
+      const limit = (params.limit as number) || 5;
+      const results = await searchMemoriesInCloud(query, config, limit);
+      if (results.length === 0) return "☁️ Bulut hafızasında bu konuyla ilgili kayıt bulunamadı.";
+      return results
+        .map((r, i) => `${i + 1}. [${new Date(r.created_at).toLocaleDateString("tr-TR")}] ${r.content}`)
+        .join("\n");
     }
 
     default:

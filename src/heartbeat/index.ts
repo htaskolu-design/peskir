@@ -1,5 +1,5 @@
 /**
- * Agent Claw — Heartbeat sistemi.
+ * Peskir — Heartbeat sistemi.
  * Her gün 08:00'de (Europe/Istanbul) kullanıcıya günlük mesaj gönderir.
  */
 
@@ -7,7 +7,7 @@ import cron from "node-cron";
 import type { Bot } from "grammy";
 import type { EnvConfig } from "../config/env.js";
 
-const HEARTBEAT_MESSAGE = `☀️ Günaydın! Agent Claw burada.
+const HEARTBEAT_MESSAGE = `☀️ Günaydın! Peskir burada.
 
 1️⃣ **Bugün #1 önceliğin ne?**
 2️⃣ **Kaldırmamı istediğin bir engel var mı?**

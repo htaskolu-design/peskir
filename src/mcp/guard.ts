@@ -82,6 +82,9 @@ const TOOL_ALLOWLIST = new Set([
   "generate_video",
   "generate_caption",
   "generate_influencer",
+  "manage_task",
+  "list_tasks",
+  "search_cloud_memories",
 ]);
 
 /**

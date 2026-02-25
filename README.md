@@ -1,4 +1,4 @@
-# 🤖 Agent Claw
+# 🤖 Peskir
 
 Telegram üzerinden çalışan, Claude destekli kişisel AI asistan botu.
 
@@ -52,7 +52,7 @@ npm run dev
 
 ## 🧠 Hafıza Sistemi
 
-Agent Claw konuşmalar arasında bilgi hatırlar. İki katmanlı hafıza sistemi vardır:
+Peskir konuşmalar arasında bilgi hatırlar. İki katmanlı hafıza sistemi vardır:
 
 ### Core Memory (`memory/core_memory.md`)
 
@@ -64,7 +64,7 @@ Agent Claw konuşmalar arasında bilgi hatırlar. İki katmanlı hafıza sistemi
 
 - Otomatik veya açık komutla kaydedilen bilgiler
 - FTS5 tam metin arama ile top-k ilgili anı getirilir
-- Veritabanı: `memory/agent_claw.db`
+- Veritabanı: `memory/peskir.db`
 
 ### Komutlar
 
@@ -126,7 +126,7 @@ Bu script gerçek API çağrısı yapmadan SQLite hafıza yazma/okuma işlemleri
 
 ## Self-Test Kontrol Listesi
 
-- [ ] Konsolda `🤖 Agent Claw başlatılıyor...` görünüyor
+- [ ] Konsolda `🤖 Peskir başlatılıyor...` görünüyor
 - [ ] Konsolda `🧠 Hafıza sistemi başlatıldı` görünüyor
 - [ ] Konsolda **hiçbir API anahtarı** görünmüyor
 - [ ] Metin mesajı → Claude yanıtı geliyor
@@ -169,7 +169,7 @@ src/
     └── voice.ts          # Ses mesaj handler
 
 memory/                   # Proje kökünde (veritabanı + dosyalar)
-├── agent_claw.db         # SQLite veritabanı (otomatik oluşur)
+├── peskir.db             # SQLite veritabanı (otomatik oluşur)
 ├── core_memory.md        # Sabit tercihler (elle düzenle)
 └── memory_log.md         # İşlem günlüğü (append-only)
 ```

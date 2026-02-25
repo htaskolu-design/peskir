@@ -1,5 +1,5 @@
 /**
- * Agent Claw — Hafıza sistemi test scripti.
+ * Peskir — Hafıza sistemi test scripti.
  * Gerçek API çağrısı yapmaz, SQLite + FTS5 yerel olarak test eder.
  *
  * Çalıştır: npx tsx scripts/test-memory.ts
@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const MEMORY_DIR = path.resolve("memory");
-const DB_PATH = path.join(MEMORY_DIR, "agent_claw.db");
+const DB_PATH = path.join(MEMORY_DIR, "peskir.db");
 
 // Önceki test verilerini temizle
 if (fs.existsSync(DB_PATH)) {
@@ -26,7 +26,7 @@ function assert(condition: boolean, message: string): void {
 }
 
 async function runTests(): Promise<void> {
-  console.log("🧪 Agent Claw Hafıza Testi Başlıyor...\n");
+  console.log("🧪 Peskir Hafıza Testi Başlıyor...\n");
 
   const memory = new MemoryManager();
   memory.initialize();
@@ -64,7 +64,7 @@ async function runTests(): Promise<void> {
   // Test 6: Core memory dosyası var mı
   const coreMemory = memory.getCoreMemory();
   assert(coreMemory.length > 0, "Core memory dosyası okundu");
-  assert(coreMemory.includes("Agent Claw"), "Core memory başlık içeriyor");
+  assert(coreMemory.includes("Peskir"), "Core memory başlık içeriyor");
 
   // Test 7: Memory log dosyası oluşturuldu mu
   const logPath = path.join(MEMORY_DIR, "memory_log.md");

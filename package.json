@@ -1,7 +1,7 @@
 {
   "name": "peskir",
   "version": "1.0.0",
-  "description": "Agent Claw — Telegram AI asistan botu",
+  "description": "Peskir — Telegram AI asistan botu",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",

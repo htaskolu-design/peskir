@@ -77,7 +77,7 @@ export function loadConfig(): EnvConfig {
 
 export function logConfigStatus(config: EnvConfig): void {
   console.log("─────────────────────────────────────");
-  console.log("🤖 Agent Claw başlatılıyor...");
+  console.log("🤖 Peskir başlatılıyor...");
   console.log("─────────────────────────────────────");
   console.log(`✅ Telegram bot token yüklendi`);
   console.log(`✅ LLM: ${config.MODEL_PROVIDER} / ${config.MODEL_NAME}`);
@@ -130,9 +130,9 @@ export function logConfigStatus(config: EnvConfig): void {
   } else {
     console.log("⚠️  Video & Influencer üretme kapalı (FAL_API_KEY eksik)");
   }
-  
+
   if (config.SUPABASE_URL) {
-    console.log("✅ Supabase bağlantısı hazır (Botlar arası yönetim)");
+    console.log("✅ Supabase veritabanı aktif (Peskir DB)");
   } else {
     console.log("⚠️  Supabase kapalı (SUPABASE_URL eksik)");
   }
